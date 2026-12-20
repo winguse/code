@@ -2,6 +2,9 @@ FROM ubuntu:26.04
 
 ENV DEBIAN_FRONTEND=noninteractive
 
+# Upstream VS Code version, e.g. 1.100.0; empty installs the latest from the apt repo
+ARG VSCODE_VERSION=
+
 RUN apt-get update && apt-get install -y --no-install-recommends \
         ca-certificates curl gnupg \
         git vim htop tmux sudo less openssh-client unzip zip jq build-essential locales \
@@ -12,7 +15,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     # mise apt source
     && curl -fsSL https://mise.jdx.dev/gpg-key.pub | gpg --dearmor -o /etc/apt/keyrings/mise-archive-keyring.gpg \
     && echo "deb [signed-by=/etc/apt/keyrings/mise-archive-keyring.gpg arch=$(dpkg --print-architecture)] https://mise.jdx.dev/deb stable main" > /etc/apt/sources.list.d/mise.list \
-    && apt-get update && apt-get install -y --no-install-recommends code mise \
+    && apt-get update && apt-get install -y --no-install-recommends "code${VSCODE_VERSION:+=${VSCODE_VERSION}-*}" mise \
     && rm -rf /var/lib/apt/lists/* \
     && locale-gen en_US.UTF-8
 

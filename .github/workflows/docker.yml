@@ -2,32 +2,63 @@ name: docker
 on:
   push:
     branches: [main]
-    tags: ['v*']
-  pull_request:
+  schedule:
+    - cron: '0 3 * * 1'
+  workflow_dispatch:
 jobs:
   build:
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
+    env:
+      IMAGE: ghcr.io/${{ github.repository }}
+      KEEP: 3
     steps:
       - uses: actions/checkout@v7
+      - id: version
+        name: Resolve latest upstream VS Code version
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          version=$(gh api repos/microsoft/vscode/releases/latest --jq .tag_name)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "unexpected version: $version"; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
       - uses: docker/setup-qemu-action@v4
       - uses: docker/setup-buildx-action@v4
       - uses: docker/login-action@v4
-        if: github.event_name != 'pull_request'
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - id: meta
-        uses: docker/metadata-action@v6
-        with:
-          images: ghcr.io/${{ github.repository }}
+      # The tag comes from the upstream version, so an existing tag is force-overwritten.
       - uses: docker/build-push-action@v7
         with:
           context: .
           platforms: linux/amd64,linux/arm64
-          push: ${{ github.event_name != 'pull_request' }}
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
+          push: true
+          build-args: VSCODE_VERSION=${{ steps.version.outputs.version }}
+          tags: |
+            ${{ env.IMAGE }}:${{ steps.version.outputs.version }}
+            ${{ env.IMAGE }}:latest
+      - name: Keep only the latest versions
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          owner="${GITHUB_REPOSITORY_OWNER}"
+          name="${GITHUB_REPOSITORY#*/}"
+          for scope in users orgs; do
+            base="/$scope/$owner/packages/container/$name/versions"
+            gh api "$base?per_page=1" >/dev/null 2>&1 && break
+          done
+          gh api --paginate "$base?per_page=100" > versions.json
+          # Package versions carrying a semver tag, newest version first; skip the newest $KEEP.
+          jq -s -r --argjson keep "$KEEP" '
+            [.[][] | {id, tags: .metadata.container.tags}
+              | select(any(.tags[]; test("^[0-9]+\\.[0-9]+\\.[0-9]+$")))
+              | .v = (.tags | map(select(test("^[0-9]+\\.[0-9]+\\.[0-9]+$"))) | .[0] | split(".") | map(tonumber))]
+            | sort_by(.v) | reverse | .[$keep:][] | .id' versions.json |
+          while read -r id; do
+            echo "Deleting package version $id"
+            gh api -X DELETE "$base/$id"
+          done
