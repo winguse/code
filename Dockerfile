@@ -1,4 +1,4 @@
-FROM ubuntu:24.04
+FROM ubuntu:26.04
 
 ENV DEBIAN_FRONTEND=noninteractive
 
@@ -24,7 +24,7 @@ ENV LANG=en_US.UTF-8 \
     VSCODE_HOST=0.0.0.0 \
     VSCODE_PORT=8000
 
-# The ubuntu:24.04 image ships a non-root "ubuntu" user (uid 1000)
+# The ubuntu:26.04 image ships a non-root "ubuntu" user (uid 1000)
 RUN echo 'ubuntu ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/ubuntu \
     && chmod 0440 /etc/sudoers.d/ubuntu \
     && echo 'eval "$(mise activate bash)"' >> /home/ubuntu/.bashrc \

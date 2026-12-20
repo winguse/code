@@ -1,6 +1,6 @@
 # code
 
-Docker image with Microsoft VS Code (`code serve-web`) on Ubuntu 24.04 LTS, for `linux/amd64` and `linux/arm64`.
+Docker image with Microsoft VS Code (`code serve-web`) on Ubuntu 26.04 LTS, for `linux/amd64` and `linux/arm64`.
 
 Included: VS Code (from the Microsoft apt repo), [mise](https://github.com/jdx/mise) for dev tool management, plus git, vim, htop, tmux, curl, jq, build-essential, etc.
 
